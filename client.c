@@ -77,18 +77,18 @@ int main(int argc, char const *argv[])
         
             
         if(recvcount > 0){    //服务端发送信息时 ---- 有需要接收的信息
-            write(STDOUT_FILENO,recvbuf,sizeof(char) * MAX_BUF);
+            write(STDOUT_FILENO,recvbuf,recvcount);
             memset(recvbuf,0,sizeof(char) * MAX_BUF);
         }
         if(sendcount > 0){                                   //终端有输入 ----- 有需要发送的信息
                 
             int re = 0;
-            re = send(clientfd,sendbuf,sizeof(char) * MAX_BUF,0);
+            re = send(clientfd,sendbuf,strlen(sendbuf)+1,0);
             if(re < 0){
                 perror("发送信息失败");
                 continue;
             }
-            if(!strcmp("EOF\n",sendbuf)){         //输入EOF表示客户端即将退出
+            if(!strncmp(sendbuf,"EOF\n",4)){         //输入EOF表示客户端即将退出
                 shutdown(clientfd,SHUT_WR);
                 close(clientfd);
                 printf("正在退出聊天室\n");

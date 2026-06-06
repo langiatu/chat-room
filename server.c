@@ -12,7 +12,7 @@
 
 #define MAX_EVENTS 100    //events数组的长度
 #define MAX_BUF 500
-#define MAX_COUNT 50   //最多50个用户同时在线
+#define MAX_COUNT 50   //最多50个用户同时在线，可修改
 
 
 
@@ -20,9 +20,7 @@
 //用户结构体 --- 保存用户账户信息
 struct userattr{        
     char name[100];   //用户名
-    //char pwd[9];    //用户密码
     int IsOnline;    //用户是否在线  0表示用户不在线 1表示用户在线
-    //int IsUseName;   //用户是否匿名登录 匿名用户跳过用户验证页面直接进入聊天室 0表示账户登录 1表示匿名用户登录
     struct sockaddr_in useraddr; //用户登录客户端的地址信息  用于服务器广播信息
     int socketfd;
 };
@@ -57,7 +55,6 @@ void roominit(struct roomattr *room)
     //读取用户文件 加载至roomattr  ---- 待添加
 
     //暂时设置为空 --- 使用匿名登录
-    room = malloc(sizeof(struct roomattr));
     room->count = 0;
     room->event_count = 0;
     //用户信息后续添加
@@ -66,7 +63,7 @@ void roominit(struct roomattr *room)
 
 
 
-//根据客户端的登录选项添加新用户至room列表 --- 暂时仅实现匿名登录
+//根据客户端的登录选项添加新用户至room列表 --- 暂时实现匿名登录
 void addNewUser(struct roomattr *room,struct sockaddr_in *clientaddr,int *fd)
 {
     struct userattr user;
@@ -94,13 +91,11 @@ void broadcast(int flag,const char *buf,int clientfd)   //flag：1.向除发送�
         snprintf(broadbuf,sizeof(char) * MAX_BUF,"--------用户%s上线,当前在线人数为%d-------\n",room.userlist[room.count-1].name,room.count);
     }
     else if(flag == 3){         //广播用户减少信息
-        
-        
         for(int i = 0;i < room.count;i++){    
             if(clientfd == room.userlist[i].socketfd ){      //将要下线的客户端连接套结字   
                 snprintf(broadbuf,sizeof(char) * MAX_BUF,"--------用户%s下线,当前在线人数为%d--------\n",room.userlist[i].name,room.count-1);
-                // username = room.userlist[i].name;
-                for(int j = i; j < room.count;j++){          //将该用户的信息从room中删除
+
+                for(int j = i; j < room.count-1;j++){          //将该用户的信息从room中删除
                     room.userlist[j] = room.userlist[j+1];
                 }
                 break;
@@ -124,7 +119,7 @@ void broadcast(int flag,const char *buf,int clientfd)   //flag：1.向除发送�
             continue;
         }
         else{
-            send(room.userlist[i].socketfd,broadbuf,sizeof(char) * MAX_BUF,0);
+            send(room.userlist[i].socketfd,broadbuf,strlen(broadbuf)+1,0);
         }
     }
 
@@ -246,11 +241,13 @@ int main(int argc, char const *argv[])
                 
                 count = recv(clientfd,recvbuf,sizeof(char) * MAX_BUF,0);  //接收信息
                 
-                if(!strcmp("EOF\n",recvbuf)){     //用户下线
+                if(!strncmp(recvbuf,"EOF\n",4)){     //用户下线
                     broadcast(3,"0",clientfd);
 
                     //将该用户所用套结字从epoll中移除
                     epoll_ctl(epfd,EPOLL_CTL_DEL,clientfd,&room.events[i]);
+                    close(clientfd);
+
                     room.event_count--;
                     
                 }
